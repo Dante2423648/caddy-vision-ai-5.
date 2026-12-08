@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07130f">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Caddy Vision AI</title>
+<style>
+:root{color-scheme:dark;--bg:#07130f;--panel:#10221b;--green:#20c982;--muted:#a8b8af}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#07130f,#0b1713);color:#f2f7f3;font:16px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:22px 16px 40px}.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:800;letter-spacing:.4px}.brand span{color:var(--green)}button,select{border:1px solid #28513e;background:#13271e;color:white;border-radius:12px;padding:12px 15px;font:inherit}
+button.primary{background:var(--green);color:#042015;border:0;font-weight:800}.panel{background:var(--panel);border:1px solid #244332;border-radius:18px;padding:16px;margin-top:16px}
+h1{font-size:28px;margin:24px 0 6px}p{color:var(--muted);line-height:1.5}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.camera{position:relative;background:#020705;border-radius:16px;overflow:hidden;min-height:230px;display:grid;place-items:center}
+video{width:100%;max-height:55vh;object-fit:cover;display:none}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.status{font-size:14px;color:var(--muted);margin-top:10px}.status strong{color:var(--green)}
+label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}
+.note{font-size:13px;color:#a8b8af}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand">CADDY <span>VISION AI</span></div><select id="lang" aria-label="Language"><option value="es">Español</option><option value="en">English</option></select></div>
+ <h1 id="title">Lee el green. Planifica tu putt.</h1>
+ <p id="intro">Prototipo móvil para capturar el green y marcar la pelota y el hoyo. La trayectoria es una guía visual, no una medición profesional de pendiente.</p>
+ <section class="panel">
+  <div class="camera" id="cameraBox">
+   <video id="video" playsinline autoplay muted></video>
+   <div id="placeholder">La cámara aparecerá aquí</div>
+   <canvas id="overlay"></canvas>
+  </div>
+  <div class="actions">
+   <button class="primary" id="start">Abrir cámara</button>
+   <button id="capture">Capturar green</button>
+   <button id="stop">Cerrar cámara</button>
+  </div>
+  <div class="status" id="status">Estado: <strong>esperando permiso de cámara</strong></div>
+  <p class="note" id="secureNote">La cámara requiere HTTPS (o localhost). Publica esta carpeta en GitHub Pages y abre el enlace https:// desde Chrome.</p>
+ </section>
+ <section class="panel">
+  <h2 id="markTitle">Marcar pelota y hoyo</h2>
+  <p id="markHelp">Después de capturar una imagen, toca primero la posición de la pelota y luego el hoyo. La app dibujará una línea de referencia.</p>
+  <div class="grid"><button id="ball">Marcar pelota</button><button id="hole">Marcar hoyo</button></div>
+  <div class="actions"><button class="primary" id="draw">Dibujar trayectoria</button><button id="clear">Limpiar marcas</button></div>
+  <canvas id="still" style="width:100%;margin-top:12px;border-radius:12px;display:none"></canvas>
+  <p class="note" id="result">Aún no hay puntos marcados.</p>
+ </section>
+ <section class="panel">
+  <h2 id="aboutTitle">Sobre esta versión</h2>
+  <p id="about">Esta V1.2 permite abrir la cámara, capturar una imagen y marcar manualmente pelota y hoyo. Todavía no detecta automáticamente la pendiente ni predice con precisión la caída real. Para estimarla necesitaremos varias vistas y calibración.</p>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('video'), placeholder=$('placeholder'), status=$('status');
+let stream=null, photo=null, ball=null, hole=null, nextMark='ball';
+const copy={
+es:{title:'Lee el green. Planifica tu putt.',intro:'Prototipo móvil para capturar el green y marcar la pelota y el hoyo. La trayectoria es una guía visual, no una medición profesional de pendiente.',placeholder:'La cámara aparecerá aquí',start:'Abrir cámara',capture:'Capturar green',stop:'Cerrar cámara',waiting:'esperando permiso de cámara',secure:'La cámara requiere HTTPS (o localhost). Publica esta carpeta en GitHub Pages y abre el enlace https:// desde Chrome.',markTitle:'Marcar pelota y hoyo',markHelp:'Después de capturar una imagen, toca primero la posición de la pelota y luego el hoyo. La app dibujará una línea de referencia.',ball:'Marcar pelota',hole:'Marcar hoyo',draw:'Dibujar trayectoria',clear:'Limpiar marcas',none:'Aún no hay puntos marcados.',aboutTitle:'Sobre esta versión',about:'Esta V1.2 permite abrir la cámara, capturar una imagen y marcar manualmente pelota y hoyo. Todavía no detecta automáticamente la pendiente ni predice con precisión la caída real. Para estimarla necesitaremos varias vistas y calibración.'},
+en:{title:'Read the green. Plan your putt.',intro:'Mobile prototype to capture the green and mark the ball and hole. The path is a visual guide, not a professional slope measurement.',placeholder:'Camera preview appears here',start:'Open camera',capture:'Capture green',stop:'Close camera',waiting:'waiting for camera permission',secure:'Camera access requires HTTPS (or localhost). Publish this folder on GitHub Pages and open its https:// link in Chrome.',markTitle:'Mark ball and hole',markHelp:'After capturing an image, tap the ball position first and then the hole. The app will draw a reference line.',ball:'Mark ball',hole:'Mark hole',draw:'Draw path',clear:'Clear marks',none:'No points marked yet.',aboutTitle:'About this version',about:'V1.2 can open the camera, capture an image, and let you mark the ball and hole manually. It does not yet automatically detect slope or accurately predict the real break. Multiple views and calibration will be needed.'}
+};
+function setStatus(msg){status.textContent='Estado: ';const s=document.createElement('strong');s.textContent=msg;status.append(s)}
+$('lang').onchange=()=>{const c=copy[$('lang').value];for(const id of ['title','intro','placeholder','start','capture','stop','markTitle','markHelp','ball','hole','draw','clear','aboutTitle','about','secureNote'])$(id).textContent=c[id]||$(''+id).textContent;};
+$('start').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){setStatus('cámara no disponible: abre la app mediante HTTPS en Chrome');return}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=stream;await video.play();video.style.display='block';placeholder.style.display='none';setStatus('cámara activa');}
+ catch(e){setStatus(e.name==='NotAllowedError'?'permiso denegado; permite cámara para Chrome':e.name==='NotFoundError'?'no se encontró una cámara':e.message||'no se pudo abrir la cámara');}
+};
+$('stop').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.display='none';placeholder.style.display='block';setStatus('cámara cerrada')};
+$('capture').onclick=()=>{if(!video.videoWidth){setStatus('primero abre la cámara');return}const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);photo=c;$('still').style.display='block';$('still').width=c.width;$('still').height=c.height;ball=hole=null;drawStill();setStatus('imagen capturada; marca pelota y hoyo')};
+$('ball').onclick=()=>{nextMark='ball';$('result').textContent='Toca la imagen para marcar la pelota.'};
+$('hole').onclick=()=>{nextMark='hole';$('result').textContent='Toca la imagen para marcar el hoyo.'};
+$('still').onclick=e=>{if(!photo)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*photo.width,y=(e.clientY-r.top)/r.height*photo.height;if(nextMark==='ball')ball={x,y};else hole={x,y};nextMark=nextMark==='ball'?'hole':'ball';drawStill()};
+$('draw').onclick=()=>{if(!ball||!hole){$('result').textContent='Marca primero la pelota y el hoyo.';return}drawStill();$('result').textContent='Línea de referencia dibujada. No representa una caída medida.'};
+$('clear').onclick=()=>{ball=hole=null;drawStill();$('result').textContent=copy[$('lang').value].none};
+function drawStill(){const c=$('still');if(!photo)return;const ctx=c.getContext('2d');ctx.drawImage(photo,0,0);if(ball){ctx.fillStyle='#20c982';ctx.beginPath();ctx.arc(ball.x,ball.y,Math.max(9,photo.width*.008),0,Math.PI*2);ctx.fill()}if(hole){ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(4,photo.width*.003);ctx.beginPath();ctx.arc(hole.x,hole.y,photo.width*.012,0,Math.PI*2);ctx.stroke()}if(ball&&hole){ctx.strokeStyle='#20c982';ctx.lineWidth=Math.max(5,photo.width*.004);ctx.setLineDash([photo.width*.012,photo.width*.008]);ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(hole.x,hole.y);ctx.stroke();ctx.setLineDash([])}}
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
